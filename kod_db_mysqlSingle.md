@@ -1,3 +1,11 @@
+
+`class baiduBack extends kod_db_mysqlSingle{
+	protected $tableName = 'baiduBack';
+	protected $key = 'keyWord';
+	protected $keyDataType = 'varchar';
+}`
+
+
 总的原则
 where由开发者确定，select和limit部分由调用者指定。
 select和limit，开发者有默认值，也可以对调用者进行一定的限制，例如不能返回密码字段的值。
