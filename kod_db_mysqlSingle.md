@@ -18,6 +18,7 @@ class baiduBack extends kod_db_mysqlSingle{
 操作              |	作用                   | 类型          |
 -----------------|------------------------|---------------|
 getByKey         |通过主键的值，获取一条记录   | public       |
+getByKeys        |通过一组主键的值，获取一组记录| public       |
 getList          |按条件返回一次select查询结果| protected    |
 insert           |插入一条记录			      | protected    |
 update           |修改记录			         | protected    |
@@ -303,6 +304,161 @@ user::create()->onlyColumn('id,name')->getFemale();
 	max
 	min
 	
-可以扩展外键，允许责任链
 
-垂直分表
+###可以扩展外键
+在过去的经验中，想要查找完整的数据，总是要调取很多接口，比如在使用场景中，我需要知道**用户名称**和**用户所在城市名称**。以往的情况下，我需要通过用户接口获取**用户名称**和用户**所在城市id**,再通过城市id，通过城市接口去取出城市的信息。这个过程往往牵扯到更多的人人之间的交互。
+
+在kod框架的设计思想中，比起调用者而言，直接相关接口间的了解程度是更高的。本例中，比起调用者，用户接口的开发人员更了解城市接口。因为有字段的逻辑的耦合。所以讲这部分调用，通过直接接口传到进行。用户接口的开发人员定义好自己的某个字段的扩展关系。
+
+如果没有自动外键调用，调用方法就如下所示
+
+```
+//还是以用户表举例
+class user extends kod_db_mysqlSingle{
+	protected $tableName = 'user';
+	protected $key = 'id';
+	protected $keyDataType = 'int';
+
+	public function getFemale(){
+		return getList(array(
+			'sex'=>0
+		));
+	}
+}
+
+//另一个部门程序开发的城市类
+class city extends kod_db_mysqlSingle{
+	protected $tableName = 'city';
+	protected $key = 'id';
+	protected $keyDataType = 'int';
+}
+
+//使用者，如果想获取需求，需要这样写
+$userList = user::create()->onlyColumn('id,name,cityid')->getFemale();
+
+//汇总所有的cityid
+$cityIds = kod_tool_array::getNewArrOfArrColumn($userList,'cityid');
+
+//根据id查询所有城市名称
+$citys = city::create()->getByKeys($cityIds);
+$citys = kod_tool_array::groupByColumn($citys,'id');
+
+//然后再根据使用需要去组合这两组数据使用
+```
+这样使用会造成额外的操作，使调用者得了解更多的提供者。当然user开发者可以在getFemale方法中自动去获取城市信息，但是请回想一下刚才说的onlyColumn小结的反面教材，这样做同样会造成之前提到的没有按需获取，不同的应用场景不要不同的扩展，这样做比之前没有加onlyColumn带来的代价更大的查询代价。
+
+下面将要介绍`kod_db_mysqlSingle`类的一个重要功能，调用方外键调用委托给直接相关类。操作很简单。以刚才的情况举例`user`表的cityid字段，存储的是`city`表的一条记录。那么开发者需要在内部增加`$foreignKey`字段配置。
+
+```
+class user extends kod_db_mysqlSingle{
+	protected $tableName = 'user';
+	protected $key = 'id';
+	protected $keyDataType = 'int';
+
+	/*
+	 * 外键的配置都在$foreignKey变量中设置
+	 * 本表的cityid对应的数据应该从city类中获取
+	 */
+	protected $foreignKey = array(
+		'cityid'=>'city'
+	);
+
+	public function getFemale(){
+		return getList(array(
+			'sex'=>0
+		));
+	}
+}
+```
+foreignKey存放的是一个键值对的数组，键就是本表的字段名，值就是一个字符串，这个字符串其实是另一个kod_db_mysqlSingle子类的类名，就是刚才定义的city类。这句的含义就是：本表的cityid是一个外键，对应的数据需要从city类获取。
+
+```
+protected $foreignKey = array(
+    'cityid'=>'city'
+);
+```
+
+如果有多个外键，只需要一一添加到foreignKey数组中即可。
+
+声明完外键字段和对应的kod_db_mysqlSingle子类映射关系后，即完成了所有操作，开发者无需额外的开发工作，符合声明式编程的思想。真的就这么简单。
+
+本类的开发者，只是定义了映射关系，至于某次查询是否同时返回外键的值，完全由外部调用者决定。
+
+
+还记得刚才的调用者的例子么？
+
+```
+$userList = user::create()->onlyColumn('id,name,cityid')->getFemale();
+
+//汇总所有的cityid
+$cityIds = kod_tool_array::getNewArrOfArrColumn($userList,'cityid');
+
+//根据id查询所有城市名称
+$citys = city::create()->getByKeys($cityIds);
+$citys = kod_tool_array::groupByColumn($citys,'id');
+```
+
+使用foreignKey操作就可以简化为一行
+```
+$userList = user::create()->foreignData('cityid')->onlyColumn('id,name,cityid')->getFemale();
+```
+
+<table>
+	<tr>
+		<td>没有加foreignData('cityid')返回值</td>
+		<td>增加foreignData('cityid')的返回值</td>
+	</tr>
+	<tr>
+		<td>
+			array(<br/>
+				&nbsp;&nbsp;&nbsp;&nbsp;array(<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;id=>1<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;name=>张三<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<b>cityid=>110</b><br/>
+				&nbsp;&nbsp;&nbsp;&nbsp;)<br/>
+								&nbsp;&nbsp;&nbsp;&nbsp;array(<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;id=>2<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;name=>赵四<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<b>cityid=>120</b><br/>
+				&nbsp;&nbsp;&nbsp;&nbsp;)<br/>
+			)
+		</td>
+		<td>
+			array(<br/>
+				&nbsp;&nbsp;&nbsp;&nbsp;array(<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;id=>1<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;name=>张三<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<b>cityid=>array(</b><br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<b>id=>110</b><br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<b>name=>北京</b><br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<b>score=>94</b><br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<b>)</b><br/>
+				&nbsp;&nbsp;&nbsp;&nbsp;)<br/>
+								&nbsp;&nbsp;&nbsp;&nbsp;array(<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;id=>2<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;name=>赵四<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<b>cityid=>array(<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<b>id=>120</b><br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<b>name=>上海</b><br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<b>score=>98</b><br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</b><br/>
+				&nbsp;&nbsp;&nbsp;&nbsp;)<br/>
+			)
+		</td>
+	</tr>
+</table>
+
+增加了`->foreignData('cityid')`之后，cityid会自动从一个值110转变为一个详细的数组。默认返回城市表的所有字段，如果只需要部分字段，foreignData第二个字段就可以指定。`->foreignData('cityid','id,name')`，扩展外键的值只有id和name连个字段。
+
+>设计的意义在于，相关的类之间的了解程度要优于外部调用者，通过相关类之间指定外键，让外部调用者需要了解的知识处于最少的水平，甚至调用者根本不知道有一个city类的存在。而且这么调用这的很爽。
+>
+>kod框架的设计风格倾向于链式操作，这样所有的代码阅读起来更像是读一个句子。所有的调用者的代码读起来更像是**做什么**，而非**怎么做**。
+
+再次读一下刚才调用**句子**，美感十足，甚至外行人都能翻译这句话的含义
+
+```
+//操作一下用户表    我需要id,name,cityid数据      帮我把city信息填充一下    就是这些要求，帮我差一下女性数据呗。
+user::create()->onlyColumn('id,name,cityid')->foreignData('cityid')->getFemale();
+```
+
+###垂直分表
