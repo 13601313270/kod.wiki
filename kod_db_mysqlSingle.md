@@ -1,5 +1,10 @@
+#简介
+`kod_db_mysqlSingle`是操作数据库最常用的类，通过方便的接口封装避免调用者编写sql语句。
+
 #初始化
-继承`kod_db_mysqlSingle`类，并且定义`tableName`、`key `、`keyDataType`三个属性，分别代表表名，主键字段和主键类型。
+
+
+首先你得有一张mysql的表，下面例子中我们有了一张名叫`baiduBack`的表。定义一个继承`kod_db_mysqlSingle`的子类。然后定义`tableName`、`key`、`keyDataType`三个属性，分别代表表名，主键字段和主键类型。
 > 三个属性推荐使用`protected `类型的
 
 ```
@@ -10,10 +15,9 @@ class baiduBack extends kod_db_mysqlSingle{
 } 
 ```
 
-这样就拥有了一个操作数据库表的类了
+这样就拥有了一个操作数据库`baiduBack`表的类了
 
-#常用的操作
-##权限限制
+#常用的函数
 
 操作              |	作用                   | 类型          |
 -----------------|------------------------|---------------|
@@ -26,7 +30,8 @@ deleteById       |删除一条记录			      | protected    |
 deleteByIds      |删除若干条记录			      | protected    |
 delete           |根据条件删除所有记录        | protected    |
 
-除了`getByKey`方法，其余的方法都是**protected**类型的，这么做是处于安全保证，不允许外部直接调用，一旦外部调用了错误的delete，也许会造成整个数据库清除。所以必须由业务工程师封装public类型的命令，可控的放开一部分操作，并对操作进行限制。
+##权限限制
+除了`getByKey`方法，其余的方法都是**protected**类型的，这么做是处于安全保证，不允许外部直接调用，一旦外部调用了错误的delete，也许会造成整个数据库清除。所以必须由业务工程师封装相应的public类型的命令，可控的放开一部分操作，并对操作进行限制。
 
 例如：
 
@@ -59,6 +64,9 @@ class baiduBack extends kod_db_mysqlSingle{
 } 
 
 ```
+
+具体的update和insert命令后面会详细讲解，此处只是事例一下如何可控的暴露方法。
+
 >如果希望封闭操作，建议放开的操作，设置为final类型
 >
 ```
@@ -124,9 +132,10 @@ getList("username='wanghaoran' and password='wanghaoran'");
 ```
 #####3、按照值的相等获取（这也是最常用的方法）
 ```
+//数据库中字段username的值是wanghaoran，并且password是*****的数据
 getList(array(
-	"username"=>"lvjinlong",
-	"password"=>"lvjinlong",
+	"username"=>"wanghaoran",
+	"password"=>"*****",
 ));
 ```
 如果是不相等，可以在字段后面加上!
@@ -139,6 +148,7 @@ getList(array(
 ```
 #####4、复杂条件的where部分查询
 ```
+//放到where中，此处代表date大于2016-06-13的数据
 getList(array(
 	'where'=>'date>"2016-06-13"',
 ));
@@ -146,6 +156,7 @@ getList(array(
 多个条件的时候
 
 ```
+//如果多个条件，自动把where改成一个数组，并放入多个条件字符串即可
 getList(array(
 	'where'=>array(
 		'date>"2016-06-13"',
@@ -153,9 +164,9 @@ getList(array(
 	)
 ));
 ```
-#####5、按照值的相等获取，并且设置orderBy或者limit条件的时候
+#####5、设置orderBy或者limit条件的时候
+######5.1where可以存放更为复杂的筛选条件
 ```
-//where可以存放更为复杂的筛选条件
 getList(array(
 	'where'=>array(
 		'date>"2016-06-13"',
@@ -165,8 +176,8 @@ getList(array(
 	'limit'=>100,
 ));
 ```
+######5.2where也可以存放着键值对筛选条件
 ```
-//当然where也可以存放着键值对筛选条件
 $result = $userHandle->getList(array(
 	"where"=>array(
 		"username"=>"wanghaoran",
@@ -176,7 +187,7 @@ $result = $userHandle->getList(array(
 	'limit'=>100,
 ));
 ```
-也可以把键值对型筛选条件从where中提取出来，化为一维数组(username和password)
+######5.3也可以把键值对型筛选条件从where中提取出来，化为一维数组(username和password)
 
 ```
 $result = $userHandle->getList(array(
@@ -190,7 +201,7 @@ $result = $userHandle->getList(array(
 >
 >(例如不支持名叫limit的字段，因为函数的limit会去执行mysql的limit截取操作，这样就造成了歧义)。
 >
->所以框架禁止使用关键词当做字段名，当然这也是mysql不推荐的
+>所以框架禁止使用关键词当做字段名，如果情况真的推荐，也不用担心，可以使用此例子前一个5.1或者5.2的通过数组where属性方式。
 
 ###onlyColumn链式函数，用来设置返回字段
 
@@ -454,11 +465,83 @@ $userList = user::create()->foreignData('cityid')->onlyColumn('id,name,cityid')-
 >
 >kod框架的设计风格倾向于链式操作，这样所有的代码阅读起来更像是读一个句子。所有的调用者的代码读起来更像是**做什么**，而非**怎么做**。
 
-再次读一下刚才调用**“句子”**，美感十足，甚至外行人都能翻译这句话的含义
+再次读一下刚才调用**句子**，美感十足，甚至外行人都能翻译这句话的含义
 
 ```
 //操作一下用户表    我需要id,name,cityid数据      帮我把city信息填充一下    就是这些要求，帮我差一下女性数据呗。
 user::create()->onlyColumn('id,name,cityid')->foreignData('cityid')->getFemale();
 ```
 
+
+
 ###垂直分表
+垂直分表是把数据库部分字段存储在另一张表的设计方式，在过去的方式中，查询起来非常不方便。需要加大量的判断。在kod_db_mysqlSingle中，通过简单的配置即可完成操作。甚至在调用方看开只是一张普通的表。
+
+例如之前的用户表对应的user类
+
+```
+class user extends kod_db_mysqlSingle{
+	protected $tableName = 'user';
+	protected $key = 'id';
+	protected $keyDataType = 'int';
+	public function getFemale(){
+		return getList(array(
+			'sex'=>0
+		));
+	}
+}
+```
+
+现在给用户表扩充了一张水平分表用来存储个人简历信息(一般而言把这种大段正文信息建立一个垂直分表是一种常用的做法)。字段有
+
+表名user_resume
+
+字段              |	类型                   | 作用          |
+-----------------|------------------------|---------------|
+id               | id                     | 主键id        |
+resumecontent    | text                   | 正文          |
+
+
+又扩充了用户金币账户表user_coin
+
+字段              |	类型                   | 作用          |
+-----------------|------------------------|---------------|
+id               | id                     | 主键id        |
+moneyCount       | int                    | 金币积分       |
+userLevel        | int                    | 用户等级       |
+
+
+以往得通过多次查询进行获取，现在可以通过简单地配置`verticalTable`属性就可以搞定
+
+```
+class user extends kod_db_mysqlSingle{
+	protected $tableName = 'user';
+	protected $key = 'id';
+	protected $keyDataType = 'int';
+	
+	//要扩充的垂直分表字段都存储在verticalTable变量中
+	protected $verticalTable = array(
+		'resumecontent'=>'user_resume',
+		'moneyCount'=>'user_coin',
+		'userLevel'=>'user_coin',
+	);
+	
+	public function getFemale(){
+		return getList(array(
+			'sex'=>0
+		));
+	}
+}
+```
+
+前面的键就是字段名，值就是字段所在的垂直表表名
+
+```
+protected $verticalTable = array(
+	'resumecontent'=>'user_resume',
+	'moneyCount'=>'user_coin',
+	'userLevel'=>'user_coin',
+);
+```
+	
+这样就可以在user类的操作中尽情的使用这些字段了。增删改查操作都可以，就仿佛这些字段本身就在一张表里。目前不支持垂直分表字段重名的处理。
