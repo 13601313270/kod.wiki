@@ -17,21 +17,16 @@
 
 必须包含一个getDbHandle函数，返回创建的Ko_Mode_Item子类的实例
 
+
 [code lang="php"]
-
 class country extends KVisa_adminApp {
-
     protected function getDbHandle(){
-
         //例如返回一个签证模块国家列表的子类
-
         return new KVisa_dataBase("country");
-
     }
-
 }
-
 [/code]
+
 
 3、定义表结构column
 需要定义表结构，类属性column是一个数组，每一项的键名对应一个数据库字段名，每一项的值是一个数组，描述了这个字段的一些特性。 例如表字段countryMddID：
