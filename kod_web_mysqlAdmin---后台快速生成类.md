@@ -19,12 +19,19 @@
 
 
 [code lang="php"]
+
 class country extends KVisa_adminApp {
+
     protected function getDbHandle(){
+
         //例如返回一个签证模块国家列表的子类
+
         return new KVisa_dataBase("country");
+
     }
+
 }
+
 [/code]
 
 
