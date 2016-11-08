@@ -35,4 +35,14 @@ public static function adding($key,$numAdd,$function,$step=0){
 	}
 	return $value;
 }
+//demo
+$liuxueApi = new liuxueNews();
+$articleInfo = $liuxueApi->getByKey($articleId);
+$articlePv = kod_db_memcache::adding('articlePv:'.$articleId,1,function($val) use($articleInfo,$liuxueApi,$articleId){
+	//执行完之后$val归零
+	$liuxueApi->update('id='.$articleId,array(
+		'look'=>intval($articleInfo['look'])+intval($val)
+	));
+},10);
 ```
+
