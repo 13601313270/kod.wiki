@@ -47,7 +47,7 @@ class user extends kod_db_mysqlSingle{
 	
 	//查询所有女性用户
 	public function getFemale(){
-		return getList(array(
+		return $this->getList(array(
 			'sex'=>0
 		));
 	}
