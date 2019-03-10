@@ -30,59 +30,7 @@ deleteById       |删除一条记录			      | protected    |
 deleteByIds      |删除若干条记录			      | protected    |
 delete           |根据条件删除所有记录        | protected    |
 
-##权限限制
-除了`getByKey`方法，其余的方法都是**protected**类型的，这么做是处于安全保证，不允许外部直接调用，一旦外部调用了错误的delete，也许会造成整个数据库清除。所以必须由业务工程师封装相应的public类型的命令，可控的放开一部分操作，并对操作进行限制。
-
 例如：
-
-```
-class baiduBack extends kod_db_mysqlSingle{
-	protected $tableName = 'baiduBack';
-	protected $key = 'keyWord';
-	protected $keyDataType = 'varchar';
-	
-	//有限制的放开更新操作
-	public function update($where,$params){
-		//对修改id增加了限制
-		unset($params['id']);
-		return parent::update($where,$params);
-	}
-	
-	//有限制的放开插入操作
-	public function insert($params,$mysql_insert_id = false){
-		//限制了id的手动添加，保证使用自增生成id
-		unset($params['id']);
-		
-		//限制了手动指定创建时间字段
-		unset($params['ctime']);
-		
-		return parent::update($where,$params);
-	}
-
-	//因为我不想暴露delete操作，所以没有复写并公开delete操作
-	
-} 
-
-```
-
-具体的update和insert命令后面会详细讲解，此处只是事例一下如何可控的暴露方法。
-
->如果希望封闭操作，建议放开的操作，设置为final类型
->
-```
-class baiduBack extends kod_db_mysqlSingle{
-	protected $tableName = 'baiduBack';
-	protected $key = 'keyWord';
-	protected $keyDataType = 'varchar';
-	//update函数设置为final类型，不允许再修改
-	final public function update($where,$params){
-		unset($params['id']);
-		return parent::update($where,$params);
-	}
-}
-```
->
-
 
 ##操作函数列表
 ###getList
