@@ -70,14 +70,17 @@ $users = user::create()->getFemale();
 
 getList的这个参数$arr松散的灵活的传入方式，只要是能够确定逻辑唯一性的方式，这个函数都支持，
 例如
+
 #####1、传递sql串
 ```
 getList("SELECT ticket from user where username='wanghaoran'");
 ```
+
 #####2、只传递where部分的sql
 ```
 getList("username='wanghaoran' and password='wanghaoran'");
 ```
+
 #####3、按照值的相等获取（这也是最常用的方法）
 ```
 //数据库中字段username的值是wanghaoran，并且password是*****的数据
@@ -94,6 +97,7 @@ getList(array(
 	'titlepic!'=>'',
 ));
 ```
+
 #####4、复杂条件的where部分查询
 ```
 //放到where中，此处代表date大于2016-06-13的数据
@@ -112,7 +116,9 @@ getList(array(
 	)
 ));
 ```
+
 #####5、设置orderBy或者limit条件的时候
+
 ######5.1where可以存放更为复杂的筛选条件
 ```
 getList(array(
@@ -124,6 +130,7 @@ getList(array(
 	'limit'=>100,
 ));
 ```
+
 ######5.2where也可以存放着键值对筛选条件
 ```
 $result = $userHandle->getList(array(
@@ -135,6 +142,7 @@ $result = $userHandle->getList(array(
 	'limit'=>100,
 ));
 ```
+
 ######5.3也可以把键值对型筛选条件从where中提取出来，化为一维数组(username和password)
 
 ```
