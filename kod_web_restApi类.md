@@ -49,4 +49,42 @@ restApi::get(array('action'=>'list'))
 ```
 当然我们可以个给闭包函数的参数type添加默认值，这时网址中如果缺少这个数据，就不会400缺少子段错误，而是使用默认值。
 
+## 步骤扩展
+我们可以方便的对路由截获增加步骤扩展，
+以刚才的demo为例，绑定了第一步的get截获，和run执行步骤，也都是通过相同的系统步骤扩展方式扩展的，每一步都接收一个数据，可以对数据进行加工，然后传入下一个步骤。
+get截获步骤传入空数据，加工添加了$_GET数据，然后传入下一步，也就是run这一步，run根据获取的$_GET，匹配闭包函数并执行。
+
+所有中间步骤，都是可以链式调用的，下面我们将展示扩展一个isLogin步骤，判断用户是否登陆。如果没有登陆，http设置400错误，如果登陆，对接收上一步传过来的$data，添加一个userInfo用户信息，然后传给下一步骤
+
+```
+// 我们希望达到的效果
+restApi::get(array('type'=>'list'))
+	->isLogin()
+	->run(function($userInfo){
+		return $userInfo;
+	})
+
+class restApi extends kod_web_restApi
+{
+    public function isLogin()
+    {
+        // 重要的是这里，注册步骤
+        $this->step(function ($data) {
+            // 模拟了一个根据cookie里的token就能获取用户信息的接口
+            $loginUser = user::create()->getLoginUser($_COOKIE['token']);
+            if ($loginUser) {
+                $data['userInfo'] = $loginUser;    // 加工上一步传来的data，添加userInfo子段
+                return $data;                      // 通过闭包函数return值，传给下一步骤
+            } else {
+                header('HTTP/1.1 401 Unauthorized');
+                exit;
+            }
+        });
+
+        // 固定格式，返回this，以便链式调用
+        return self::getinstance();
+    }
+}
+```
+
 搭配路由分发kod_web_rewrite类，可以实现更好的分组效果。
