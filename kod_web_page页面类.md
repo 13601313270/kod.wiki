@@ -134,7 +134,7 @@ $page->fetch('test.tpl');
 
 ```
 
-###模板处理层
+### 模板处理层
 其实就是smarty的前置过滤器
 绑定
 
@@ -144,14 +144,14 @@ public static function machiningTemplate($tpl_source, Smarty_Internal_Template $
 }
 ```
 	
-###php处理层
+### php处理层
 ```
 public static function machiningPHP($phoCode, Smarty_Internal_Template $template){
 	return $phoCode;
 }
 ```
 
-###html处理层
+### html处理层
 ```
 public static function machiningHtml($htmlCode, Smarty_Internal_Template $template){
 	return $htmlCode;
