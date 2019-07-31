@@ -45,7 +45,7 @@ user::create()
 	->get();
 //select * from content.user where type=1 and status=0
 ```
-数组对应代表的是=操作，当然也可以直接在key里面使用  !=  >  <  >= <=，等操作符即可
+数组对应代表的是=操作，当然也可以直接在key里面使用  !=  >  <  >= <= in，等操作符即可
 ```
 user::create()
 	->where(array(
@@ -54,6 +54,21 @@ user::create()
 	))
 	->get();
 //select * from content.user where ctime>='2018' and status!=0
+```
+如果条件之间有复杂的or和and逻辑，可以这样设置
+```
+->where(
+    kod_and(
+        array('status' => 1),
+        kod_or(
+            array(
+                'name'       => 'whr',
+                'alias_name' => 'whr',
+            )
+        )
+    )
+)
+//where status=1 and (name='whr' or alias_name='whr')
 ```
 如果where条件比较复杂，可以直接传入字符串即可
 ```
